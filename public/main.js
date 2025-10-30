@@ -4,6 +4,71 @@
 // estado de drop
 let droppedZipFile = null;
 
+const DEFAULT_SETTINGS = {
+  minify: true,
+  obfuscatorOptions: {
+    compact: true,
+    controlFlowFlattening: true,
+    controlFlowFlatteningThreshold: 0.8,
+    numbersToExpressions: true,
+    simplify: true,
+    stringArray: true,
+    stringArrayEncoding: ['rc4'],
+    stringArrayThreshold: 1,
+    splitStrings: true,
+    splitStringsChunkLength: 5,
+    stringArrayShuffle: true,
+    selfDefending: true,
+    disableConsoleOutput: false,
+    renameGlobals: true
+  }
+};
+
+const OPTION_DEFINITIONS = [
+  { key: 'compact', type: 'checkbox', label: 'Compactar saída', hint: 'Remove espaços e quebras para reduzir o tamanho final.' },
+  { key: 'controlFlowFlattening', type: 'checkbox', label: 'Control Flow Flattening', hint: 'Mistura blocos lógicos para dificultar a leitura.' },
+  { key: 'controlFlowFlatteningThreshold', type: 'range', label: 'Limite do flattening', min: 0, max: 1, step: 0.05, hint: 'Probabilidade de aplicar o flattening em cada bloco.', format: v => `${Math.round(v * 100)}%` },
+  { key: 'numbersToExpressions', type: 'checkbox', label: 'Ofuscar números', hint: 'Transforma números em expressões matemáticas equivalentes.' },
+  { key: 'simplify', type: 'checkbox', label: 'Simplificar código', hint: 'Limpa código redundante antes da ofuscação.' },
+  { key: 'stringArray', type: 'checkbox', label: 'Mover strings para array', hint: 'Extrai strings para um array dedicado.' },
+  {
+    key: 'stringArrayEncoding',
+    type: 'checkbox',
+    label: 'Codificar array de strings (RC4)',
+    hint: 'Aplica RC4 nas strings sensíveis.',
+    get: cfg => Array.isArray(cfg.obfuscatorOptions.stringArrayEncoding) && cfg.obfuscatorOptions.stringArrayEncoding.includes('rc4'),
+    set: (cfg, value) => { cfg.obfuscatorOptions.stringArrayEncoding = value ? ['rc4'] : []; }
+  },
+  { key: 'stringArrayThreshold', type: 'range', label: 'Uso do array de strings', min: 0, max: 1, step: 0.05, hint: 'Controle de chance de extrair cada string.', format: v => `${Math.round(v * 100)}%` },
+  { key: 'splitStrings', type: 'checkbox', label: 'Dividir strings longas', hint: 'Divide strings extensas em partes menores.' },
+  { key: 'splitStringsChunkLength', type: 'number', label: 'Tamanho dos blocos de string', min: 2, max: 50, step: 1, hint: 'Número de caracteres por bloco ao dividir strings.' },
+  { key: 'stringArrayShuffle', type: 'checkbox', label: 'Embaralhar array de strings', hint: 'Mistura a ordem do array para confundir a leitura.' },
+  { key: 'selfDefending', type: 'checkbox', label: 'Self defending', hint: 'Dificulta alterações e debugging do código ofuscado.' },
+  { key: 'disableConsoleOutput', type: 'checkbox', label: 'Desativar console.*', hint: 'Remove logs e avisos do console.' },
+  { key: 'renameGlobals', type: 'checkbox', label: 'Renomear globais', hint: 'Encurta nomes globais para formas menos óbvias.' }
+];
+
+let activeConfig = deepClone(DEFAULT_SETTINGS);
+const optionInputs = new Map();
+const optionDisplays = new Map();
+
+function deepClone(obj){
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function getOptionValue(cfg, def){
+  if (typeof def.get === 'function') return def.get(cfg);
+  return cfg.obfuscatorOptions[def.key];
+}
+
+function setOptionValue(cfg, def, value){
+  if (typeof def.set === 'function') {
+    def.set(cfg, value);
+  } else {
+    cfg.obfuscatorOptions[def.key] = value;
+  }
+}
+
 function fmtBytes(n){
   if (!n && n !== 0) return '—';
   const u = ['B','KB','MB','GB','TB'];
@@ -134,6 +199,157 @@ function setProgress(pct) {
   document.getElementById('barFill').style.width = `${pct}%`;
 }
 
+// ===== config panel =====
+let configMounted = false;
+
+function ensureConfigPanel(){
+  if (configMounted) {
+    syncConfigForm();
+    return;
+  }
+  mountConfigOptions();
+  syncConfigForm();
+  configMounted = true;
+}
+
+function openConfigPanel(){
+  ensureConfigPanel();
+  const overlay = document.getElementById('configOverlay');
+  if (!overlay) return;
+  overlay.hidden = false;
+  const panel = overlay.querySelector('.config-panel');
+  if (panel) panel.focus();
+}
+
+function closeConfigPanel(){
+  const overlay = document.getElementById('configOverlay');
+  if (!overlay) return;
+  overlay.hidden = true;
+}
+
+function mountConfigOptions(){
+  const grid = document.getElementById('obfOptions');
+  if (!grid) return;
+  grid.innerHTML = '';
+  optionInputs.clear();
+  optionDisplays.clear();
+
+  OPTION_DEFINITIONS.forEach(def => {
+    const card = document.createElement('div');
+    card.className = 'option-card';
+
+    if (def.type === 'checkbox') {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.id = `cfg-${def.key}`;
+      label.appendChild(input);
+      const span = document.createElement('span');
+      span.textContent = def.label;
+      label.appendChild(span);
+      card.appendChild(label);
+      if (def.hint) {
+        const hint = document.createElement('div');
+        hint.className = 'option-hint';
+        hint.textContent = def.hint;
+        card.appendChild(hint);
+      }
+      optionInputs.set(def.key, input);
+    } else if (def.type === 'range' || def.type === 'number') {
+      const header = document.createElement('div');
+      header.className = 'option-inline';
+      const title = document.createElement('span');
+      title.className = 'option-label';
+      title.textContent = def.label;
+      const valueEl = document.createElement('span');
+      valueEl.className = 'option-value';
+      header.appendChild(title);
+      header.appendChild(valueEl);
+      card.appendChild(header);
+
+      const input = document.createElement('input');
+      input.type = def.type;
+      if (def.min != null) input.min = def.min;
+      if (def.max != null) input.max = def.max;
+      if (def.step != null) input.step = def.step;
+      card.appendChild(input);
+      if (def.hint) {
+        const hint = document.createElement('div');
+        hint.className = 'option-hint';
+        hint.textContent = def.hint;
+        card.appendChild(hint);
+      }
+      optionInputs.set(def.key, input);
+      optionDisplays.set(def.key, valueEl);
+      input.addEventListener('input', () => updateOptionDisplay(def));
+    }
+
+    grid.appendChild(card);
+  });
+}
+
+function syncConfigForm(){
+  const minify = document.getElementById('cfgMinify');
+  if (minify) minify.checked = !!activeConfig.minify;
+
+  OPTION_DEFINITIONS.forEach(def => {
+    const input = optionInputs.get(def.key);
+    if (!input) return;
+    const value = getOptionValue(activeConfig, def);
+    if (def.type === 'checkbox') {
+      input.checked = !!value;
+    } else {
+      input.value = value;
+      updateOptionDisplay(def, value);
+    }
+  });
+}
+
+function updateOptionDisplay(def, explicitValue){
+  const display = optionDisplays.get(def.key);
+  if (!display) return;
+  const input = optionInputs.get(def.key);
+  if (!input) return;
+  let val = explicitValue;
+  if (val == null) {
+    val = def.type === 'number' ? Number(input.value) : parseFloat(input.value);
+  }
+  display.textContent = typeof def.format === 'function' ? def.format(val) : String(val);
+}
+
+function readConfigFromForm(){
+  const cfg = deepClone(DEFAULT_SETTINGS);
+  const minify = document.getElementById('cfgMinify');
+  cfg.minify = !!minify?.checked;
+  OPTION_DEFINITIONS.forEach(def => {
+    const input = optionInputs.get(def.key);
+    if (!input) return;
+    let value;
+    if (def.type === 'checkbox') value = !!input.checked;
+    else if (def.type === 'number') value = Number(input.value);
+    else value = parseFloat(input.value);
+    if ((def.type === 'number' || def.type === 'range') && Number.isNaN(value)) {
+      value = getOptionValue(DEFAULT_SETTINGS, def);
+    }
+    setOptionValue(cfg, def, value);
+  });
+  return cfg;
+}
+
+function describeActiveConfig(){
+  const stringArrayDef = OPTION_DEFINITIONS.find(d => d.key === 'stringArray');
+  const rc4Def = OPTION_DEFINITIONS.find(d => d.key === 'stringArrayEncoding');
+  const renameDef = OPTION_DEFINITIONS.find(d => d.key === 'renameGlobals');
+  const bits = [
+    `Minify: ${activeConfig.minify ? 'ativado' : 'desativado'}`,
+    `Flattening: ${getOptionValue(activeConfig, OPTION_DEFINITIONS[1]) ? 'on' : 'off'}`,
+    `Arrays de strings: ${stringArrayDef ? (getOptionValue(activeConfig, stringArrayDef) ? 'on' : 'off') : 'on'}`,
+    `RC4: ${rc4Def ? (getOptionValue(activeConfig, rc4Def) ? 'on' : 'off') : 'on'}`,
+    `Renomear globais: ${renameDef ? (getOptionValue(activeConfig, renameDef) ? 'on' : 'off') : 'on'}`
+  ];
+  return bits.join(' • ');
+}
+
 // ===== zip local =====
 async function zipDirectory(files) {
   const zip = new JSZip();
@@ -149,6 +365,126 @@ async function zipDirectory(files) {
   }
   const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
   return new File([blob], `${root}.zip`, { type: 'application/zip' });
+}
+
+// ===== relatório =====
+function clearReportUI(){
+  const section = document.getElementById('reportSection');
+  if (!section) return;
+  section.hidden = true;
+  ['reportProcessed','reportIgnoredGit','reportIgnoredNode'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = '';
+  });
+  const tree = document.getElementById('reportTree');
+  if (tree) tree.textContent = '';
+  const settings = document.getElementById('reportSettings');
+  if (settings) settings.textContent = '';
+  const btn = document.getElementById('btnToggleReport');
+  const content = section.querySelector('.report-content');
+  if (btn) {
+    btn.textContent = 'Recolher';
+    btn.setAttribute('aria-expanded', 'true');
+  }
+  if (content) content.hidden = false;
+}
+
+async function hydrateReport(jobId){
+  try {
+    const resp = await fetch(`/obfuscate/report/${jobId}`);
+    if (!resp.ok) throw new Error('Relatório não encontrado ou expirado.');
+    const data = await resp.json();
+    showReport(data);
+  } catch (err) {
+    addEvent('warn','relatório', err.message || 'Falha ao carregar relatório.');
+  }
+}
+
+function showReport(report){
+  const section = document.getElementById('reportSection');
+  if (!section) return;
+  section.hidden = false;
+
+  renderList('reportProcessed', report.processedFiles || []);
+  renderList('reportIgnoredGit', report.ignored?.gitignore || [], 'Nenhum arquivo ignorado');
+  renderList('reportIgnoredNode', report.ignored?.nodeModules || [], 'Nenhum arquivo filtrado');
+  const tree = document.getElementById('reportTree');
+  if (tree) tree.textContent = renderTree(report.outputTree || []);
+  const settings = document.getElementById('reportSettings');
+  if (settings) settings.textContent = renderSettings(report.settingsApplied || null);
+
+  addEvent('ok','relatório','Relatório detalhado pronto.');
+  streamLogFiles(report.processedFiles || []);
+  const ignoredGit = report.ignored?.gitignore?.length || 0;
+  const ignoredNode = report.ignored?.nodeModules?.length || 0;
+  if (ignoredGit) addEvent('warn','.gitignore', `${ignoredGit} itens preservados pelo .gitignore`);
+  if (ignoredNode) addEvent('warn','node_modules', `${ignoredNode} itens ignorados em node_modules`);
+}
+
+function renderList(id, items, emptyText){
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = '';
+  if (!items.length) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = emptyText || 'Nenhum item';
+    el.appendChild(li);
+    return;
+  }
+  items.forEach(item => {
+    const li = document.createElement('li');
+    li.textContent = item;
+    el.appendChild(li);
+  });
+}
+
+function renderTree(nodes){
+  const lines = [];
+  const walk = (list, prefix) => {
+    list.forEach((node, idx) => {
+      const isLast = idx === list.length - 1;
+      const connector = prefix ? (isLast ? '└── ' : '├── ') : '';
+      const line = `${prefix}${connector}${node.name}${node.type === 'dir' ? '/' : ''}`;
+      lines.push(line.trim() ? line : node.name);
+      if (node.children && node.children.length) {
+        const nextPrefix = `${prefix}${isLast ? '    ' : '│   '}`;
+        walk(node.children, nextPrefix);
+      }
+    });
+  };
+  walk(nodes, '');
+  return lines.length ? lines.join('\n') : '—';
+}
+
+function renderSettings(settings){
+  if (!settings) return '—';
+  try {
+    return JSON.stringify(settings, null, 2);
+  } catch (e) {
+    return String(settings);
+  }
+}
+
+function streamLogFiles(files){
+  if (!files.length) {
+    addEvent('info','obfuscação','Nenhum arquivo .js exigiu criptografia.');
+    return;
+  }
+  const total = files.length;
+  let index = 0;
+  const chunk = () => {
+    const limit = Math.min(index + 20, total);
+    for (; index < limit; index++) {
+      addEvent('info','arquivo', `${index + 1}/${total} ${files[index]}`);
+    }
+    if (index < total) {
+      requestAnimationFrame(chunk);
+    } else {
+      addEvent('ok','arquivo','Todos os arquivos criptografados.');
+    }
+  };
+  chunk();
 }
 
 // ===== fluxo principal =====
@@ -167,6 +503,7 @@ async function start() {
   document.getElementById('insightServerJs').textContent = '—';
   document.getElementById('insightDuration').textContent = '—';
   document.getElementById('insightOutName').textContent = '—';
+  clearReportUI();
 
   btn.disabled = true;
   const t0 = performance.now();
@@ -193,10 +530,13 @@ async function start() {
 
     const form = new FormData();
     form.append('projectZip', zipFile);
+    form.append('config', JSON.stringify(activeConfig));
 
+    addEvent('info','configurações', describeActiveConfig());
     addEvent('info','upload','Enviando projeto para o servidor…');
     const resp = await fetch('/obfuscate', { method: 'POST', body: form });
     const serverCountHdr = Number(resp.headers.get('X-JS-Count') || 0);
+    const jobId = resp.headers.get('X-Job-Id') || '';
 
     if (!resp.ok) {
       let errMsg = resp.statusText;
@@ -228,6 +568,13 @@ async function start() {
     const dt = (performance.now()-t0)/1000;
     document.getElementById('insightDuration').textContent = `${dt.toFixed(2)}s`;
     document.getElementById('insightOutName').textContent = outName;
+
+    if (jobId) {
+      addEvent('info','relatório','Carregando relatório detalhado…');
+      await hydrateReport(jobId);
+    } else {
+      addEvent('warn','relatório','Servidor não retornou identificador de relatório.');
+    }
   } catch (e) {
     addEvent('err','erro', e.message || String(e));
     alert('Falha: ' + e.message);
@@ -283,4 +630,43 @@ zipPicker.addEventListener('change', e => {
   droppedZipFile = e.target.files[0] || null;
   updateZipUI(droppedZipFile);
   showPreCount(0);
+});
+
+const configOverlay = document.getElementById('configOverlay');
+const configForm = document.getElementById('configForm');
+const btnOpenConfig = document.getElementById('btnOpenConfig');
+const btnCloseConfig = document.getElementById('btnCloseConfig');
+const btnConfigReset = document.getElementById('btnConfigReset');
+const btnToggleReport = document.getElementById('btnToggleReport');
+const reportContent = document.querySelector('#reportSection .report-content');
+
+btnOpenConfig?.addEventListener('click', () => openConfigPanel());
+btnCloseConfig?.addEventListener('click', () => closeConfigPanel());
+configOverlay?.addEventListener('click', e => {
+  if (e.target === configOverlay) closeConfigPanel();
+});
+configForm?.addEventListener('submit', e => {
+  e.preventDefault();
+  activeConfig = readConfigFromForm();
+  closeConfigPanel();
+  addEvent('ok','config','Configurações aplicadas para esta execução.');
+});
+btnConfigReset?.addEventListener('click', () => {
+  ensureConfigPanel();
+  activeConfig = deepClone(DEFAULT_SETTINGS);
+  syncConfigForm();
+  addEvent('info','config','Configurações restauradas para o padrão.');
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && configOverlay && !configOverlay.hidden) {
+    closeConfigPanel();
+  }
+});
+btnToggleReport?.addEventListener('click', () => {
+  if (!reportContent || !btnToggleReport) return;
+  const expanded = btnToggleReport.getAttribute('aria-expanded') !== 'false';
+  const next = !expanded;
+  btnToggleReport.setAttribute('aria-expanded', String(next));
+  btnToggleReport.textContent = next ? 'Recolher' : 'Expandir';
+  reportContent.hidden = !next;
 });
