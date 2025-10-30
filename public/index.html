@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Brainiack Obfuscator — Painel</title>
+  <link rel="stylesheet" href="style.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <header class="hdr">
+      <div class="brand">
+        <div class="spark"></div>
+        <h1>Brainiack Obfuscator</h1>
+      </div>
+      <p>Suba uma pasta do projeto (zipada no navegador) e receba a versão obfuscada.</p>
+    </header>
+
+    <section class="card">
+      <h2>Selecione a pasta do projeto</h2>
+      <div class="grid">
+    <div class="grid uploader">
+  <!-- Pasta do projeto -->
+  <div class="dropbox" id="dirDrop" tabindex="0" role="button" aria-label="Selecionar pasta do projeto">
+    <input type="file" id="dirPicker" webkitdirectory directory multiple hidden />
+    <div class="db-icon"><span>+</span></div>
+    <div class="db-title">Pasta do projeto</div>
+    <div class="db-hint">Clique para selecionar a pasta raiz</div>
+    <div class="chips" id="dirChips"></div>
+  </div>
+
+  <!-- ZIP pronto -->
+  <div class="dropbox" id="zipDrop" tabindex="0" role="button" aria-label="Selecionar ou soltar ZIP">
+    <input type="file" id="zipPicker" accept=".zip" hidden />
+    <div class="db-icon"><span>+</span></div>
+    <div class="db-title">ZIP pronto</div>
+    <div class="db-hint">Clique para escolher ou solte um .zip aqui</div>
+    <div class="chips" id="zipChip"></div>
+  </div>
+</div>
+
+      </div>
+
+      <div id="jsCountWrap" class="muted" style="margin-top:8px;"></div>
+
+      <div class="insights">
+        <div class="insight">
+          <div class="insight-k">.js (prev.)</div>
+          <div id="insightPreJs" class="insight-v">—</div>
+        </div>
+        <div class="insight">
+          <div class="insight-k">.js processados</div>
+          <div id="insightServerJs" class="insight-v">—</div>
+        </div>
+        <div class="insight">
+          <div class="insight-k">Duração</div>
+          <div id="insightDuration" class="insight-v">—</div>
+        </div>
+        <div class="insight">
+          <div class="insight-k">Saída</div>
+          <div id="insightOutName" class="insight-v truncate">—</div>
+        </div>
+      </div>
+
+      <button id="btnProcessar" class="btn">Criptografar Projeto</button>
+
+      <div id="status" class="status" hidden>
+        <div class="scanner">
+          <div class="scanbar" id="barFill"></div>
+        </div>
+
+        <div class="ai-console">
+          <div class="ai-console-header">
+            <span class="dot dot-live"></span> timeline
+            <span class="sub">/obfuscate</span>
+          </div>
+          <div id="logStream" class="ai-stream"></div>
+        </div>
+
+        <!-- log cru fica oculto, útil se quiser depurar texto puro -->
+        <pre id="log" hidden></pre>
+      </div>
+
+      <a id="downloadLink" class="btn success" hidden>Baixar Projeto Obfuscado</a>
+    </section>
+
+    <footer>
+      <small>made by brainiack.</small>
+    </footer>
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>

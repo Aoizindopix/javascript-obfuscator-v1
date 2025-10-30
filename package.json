@@ -1,0 +1,21 @@
+{
+  "name": "brain4obf-server",
+  "version": "1.0.0",
+  "description": "HTTP server + admin panel to obfuscate all .js files in a project",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "archiver": "^7.0.1",
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "fast-glob": "^3.3.2",
+    "fs-extra": "^11.2.0",
+    "javascript-obfuscator": "^4.1.1",
+    "multer": "^1.4.5-lts.1",
+    "terser": "^5.39.0",
+    "unzipper": "^0.12.3",
+    "uuid": "^9.0.1"
+  }
+}
