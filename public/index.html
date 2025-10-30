@@ -18,7 +18,10 @@
     </header>
 
     <section class="card">
-      <h2>Selecione a pasta do projeto</h2>
+      <div class="card-header">
+        <h2>Selecione a pasta do projeto</h2>
+        <button id="btnOpenConfig" class="btn secondary" type="button" aria-haspopup="dialog" aria-controls="configOverlay">⚙️ Configurações</button>
+      </div>
       <div class="grid">
     <div class="grid uploader">
   <!-- Pasta do projeto -->
@@ -83,11 +86,75 @@
       </div>
 
       <a id="downloadLink" class="btn success" hidden>Baixar Projeto Obfuscado</a>
+
+      <section id="reportSection" class="report" hidden>
+        <header class="report-header">
+          <h3>Relatório final</h3>
+          <button id="btnToggleReport" class="linkish" type="button" aria-expanded="true">Recolher</button>
+        </header>
+        <div class="report-content">
+          <div class="report-block">
+            <h4>Arquivos criptografados</h4>
+            <ul id="reportProcessed" class="report-list"></ul>
+          </div>
+          <div class="report-block">
+            <h4>Ignorados</h4>
+            <div class="ignored-group">
+              <div>
+                <strong>.gitignore</strong>
+                <ul id="reportIgnoredGit" class="report-list"></ul>
+              </div>
+              <div>
+                <strong>node_modules</strong>
+                <ul id="reportIgnoredNode" class="report-list"></ul>
+              </div>
+            </div>
+          </div>
+          <div class="report-block">
+            <h4>Estrutura gerada</h4>
+            <pre id="reportTree" class="report-tree"></pre>
+          </div>
+          <div class="report-block">
+            <h4>Configurações aplicadas</h4>
+            <pre id="reportSettings" class="report-tree"></pre>
+          </div>
+        </div>
+      </section>
     </section>
 
     <footer>
       <small>made by brainiack.</small>
     </footer>
+  </div>
+
+  <div id="configOverlay" class="config-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="configTitle">
+    <div class="config-panel" tabindex="-1">
+      <header class="config-header">
+        <h3 id="configTitle">Configurações de criptografia</h3>
+        <button id="btnCloseConfig" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </header>
+      <p class="muted" style="margin-top:0">Personalize temporariamente as opções de criptografia para este processamento. Os padrões originais permanecem como base.</p>
+      <form id="configForm" class="config-form">
+        <fieldset>
+          <legend>Pré-processamento</legend>
+          <label class="toggle">
+            <input type="checkbox" id="cfgMinify" name="minify" checked />
+            <span>Minificar com Terser antes da ofuscação</span>
+          </label>
+          <small class="muted">Desative apenas se precisar manter o formato original dos arquivos.</small>
+        </fieldset>
+
+        <fieldset>
+          <legend>Opções do JavaScript Obfuscator</legend>
+          <div class="options-grid" id="obfOptions"></div>
+        </fieldset>
+
+        <div class="config-actions">
+          <button id="btnConfigReset" class="btn secondary" type="button">Restaurar padrão</button>
+          <button class="btn" type="submit">Aplicar configurações</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <script src="main.js"></script>
